@@ -332,7 +332,8 @@ column changes.*
   generalise across the project belong in the ADR registry.
 - **An ADR ships in its own PR (blocking).** Because ADRs set rules for every later
   change, a human must read each one in full before it merges. The PR contains only
-  ADR changes: the new ADR, the superseded ADR's status line, and the ADR index.
+  ADR changes: a new ADR, status changes to existing ADRs (e.g. `Proposed` to
+  `Accepted`, or `Superseded by ADR-NNN`), and the ADR index.
   Code, tests, CI and AGENTS.md changes that implement or depend on the ADR go in a
   later PR, opened after the ADR PR merges.
   - Agents may open an ADR PR but MUST NOT merge it, and MUST NOT mark an ADR
