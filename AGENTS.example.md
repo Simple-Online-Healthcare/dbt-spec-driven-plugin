@@ -107,10 +107,15 @@ Every model MUST have:
 - A model description that explains **why the model exists** (its business purpose),
   not just what columns it has.
 - Column-level descriptions that add meaning beyond restating the column name.
-- Tests defined in YAML (see §5).
+- Tests defined in YAML (see §5). Generic column tests (e.g. `unique`, `not_null`,
+  `relationships`, `accepted_values`) sit with their column in `<model>.yml`.
+- Unit tests, if any, in `<model>.unit_tests.yml` in the same directory, holding only
+  `version: 2` and a `unit_tests:` block of tests for that model
+  (e.g. `orders.sql` → `orders.unit_tests.yml`). No shared unit-test files.
 
-**Fail if:** the YAML file is missing, the model or its columns lack descriptions, or
-no tests are defined.
+**Fail if:** the YAML file is missing, the model or its columns lack descriptions,
+no tests are defined, or a unit test is defined anywhere other than
+`<model>.unit_tests.yml` for the model it tests.
 
 ---
 
@@ -130,10 +135,11 @@ tested with both `unique` and `not_null`, or a source lacks freshness configurat
 
 ### 5a. Test strategy (blocking)
 
-The full standard lives in the project's testing ADR (dbt-pipelines: ADR-007). Summary:
+The full standard lives in the project's testing ADR (dbt-pipelines: ADR-016). Summary:
 
-- **Test type.** Column contracts (PK, nulls, FK, enums) → YAML generic tests.
-  Transformation logic → dbt `unit_tests:` with fixtures. Cross-row/cross-model
+- **Test type.** Column contracts (PK, nulls, FK, enums) → YAML generic tests in
+  `<model>.yml`. Transformation logic → dbt `unit_tests:` with fixtures, in
+  `<model>.unit_tests.yml` (§4). Cross-row/cross-model
   invariants on real data → singular test at
   `tests/models/<layer>/<domain>/assert_<model>__<invariant>.sql` with a
   `-- <ticket-id>: <invariant in plain English>` header.
