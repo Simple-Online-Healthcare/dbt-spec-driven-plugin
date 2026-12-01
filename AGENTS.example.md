@@ -317,7 +317,7 @@ column changes.*
 
 ---
 
-## 14. Architecture Decision Records (non-blocking, discovery mandatory)
+## 14. Architecture Decision Records (discovery mandatory; ADR PRs blocking)
 
 - ADRs live in the location named in the Project Profile.
 - Agents and contributors MUST consult the ADR index during discovery for any
@@ -330,3 +330,13 @@ column changes.*
   `Superseded by ADR-NNN`.
 - Feature-scoped decisions stay in decision comments and the PR body (§10). Only decisions that
   generalise across the project belong in the ADR registry.
+- **An ADR ships in its own PR (blocking).** Because ADRs set rules for every later
+  change, a human must read each one in full before it merges. The PR contains only
+  ADR changes: the new ADR, the superseded ADR's status line, and the ADR index.
+  Code, tests, CI and AGENTS.md changes that implement or depend on the ADR go in a
+  later PR, opened after the ADR PR merges.
+  - Agents may open an ADR PR but MUST NOT merge it, and MUST NOT mark an ADR
+    `Accepted` without explicit human sign-off. Draft it as `Proposed`; the human
+    who reads it sets `Accepted`.
+  - **Fail if:** a PR adds or changes an ADR alongside any non-ADR file, or an ADR
+    PR is merged without a human approval.

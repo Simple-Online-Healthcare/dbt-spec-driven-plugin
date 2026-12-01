@@ -110,7 +110,9 @@ for the approach and other models will copy it or depend on its semantics (a new
 graph, key strategy, transformation technique), write a new ADR stated in general terms,
 so the next change of the same kind finds it in discovery. If the plan departs from an
 existing ADR, write a superseding one. A one-off structure nobody will copy needs no ADR.
-In scheduled mode, draft the ADR as `Proposed` in the PR; a human accepts it.
+Always draft the ADR as `Proposed` in **its own PR** containing only ADR files
+(`AGENTS.md` §14). A human reads it in full, accepts it and merges it; never merge it
+yourself. The change that implements it goes in a separate PR that depends on it.
 
 ---
 
