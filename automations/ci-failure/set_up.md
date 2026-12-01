@@ -130,8 +130,21 @@ bash automations/ci-failure/register.sh -c my-connection
 The script will:
 1. Detect your Snowflake username
 2. Show the configuration for confirmation
-3. Drop any existing automation with the same name
-4. Create the new automation scheduled at 8am UK time
+3. Update the existing automation in place, or recreate it if it predates
+   GitHub-fetched prompts or you pass `--recreate`
+4. Resume it on an 8am UK time schedule
+
+### Changing what the automation does
+
+The prompt is **not** stored in Snowflake. Each run clones this repo's default
+branch and follows `automations/ci-failure/ci-failure-prompt.md`, with the
+values from `config.env` filled in. To change the automation's behaviour,
+open a PR against that file; it takes effect on the next run after merge,
+with no re-registration.
+
+Re-run `register.sh` only to change the schedule, the GitHub secret, or the
+pre-run hook. The automation still runs as the person who registered it, so
+only they can suspend, resume, or view its run history.
 
 ---
 

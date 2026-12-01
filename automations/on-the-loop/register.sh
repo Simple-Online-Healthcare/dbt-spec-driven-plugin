@@ -44,6 +44,11 @@ fi
 # shellcheck source=../config.env
 source "$CONFIG_FILE"
 
+# The prompt is fetched from this repo's default branch on every fire, so
+# merged PRs take effect without re-registering.
+PLUGIN_REPO_URL="${PLUGIN_REPO_URL:-$(git -C "$AUTO_DIR" remote get-url origin)}"
+PROMPT_PATH=/workspace/plugin/automations/on-the-loop/on-the-loop-prompt.md
+
 # Detect current Snowflake user
 echo "Detecting Snowflake user..."
 SF_USER=$(cortex exec --max-turns 1 --no-history --format json ${CONN_ARGS[@]+"${CONN_ARGS[@]}"} \
@@ -72,7 +77,7 @@ echo "Configuration:"
 echo "  User:          $SF_USER"
 echo "  GitHub secret: $GITHUB_SECRET"
 echo "  Workspace:     USER\$${SF_USER}.PUBLIC.DEFAULT\$ (/_ci_secrets.env)"
-echo "  Prompt:        ${SCRIPT_DIR}/on-the-loop-prompt.md"
+echo "  Prompt:        ${PLUGIN_REPO_URL} (automations/on-the-loop/on-the-loop-prompt.md, fetched each fire)"
 echo "  Repo:          $REPO_URL"
 echo "  Jira domain:   $JIRA_DOMAIN"
 echo "  Schedule:      $SCHEDULE $TIMEZONE"
@@ -80,13 +85,28 @@ echo ""
 read -p "Continue? [y/N] " -r
 [[ $REPLY =~ ^[Yy]$ ]] || { echo "Aborted."; exit 0; }
 
-# Substitute placeholders in the prompt template
+# Each fire: fetch the latest prompt, fill in this team's config values, then
+# clone the dbt project as before.
+PRE_RUN_HOOK="source /workspace/_ci_secrets.env \
+&& rm -rf /workspace/plugin \
+&& git clone --depth 1 ${PLUGIN_REPO_URL} /workspace/plugin \
+&& sed -i \
+  -e 's|https://github.com/your-org/your-dbt-project.git|${REPO_URL}|g' \
+  -e 's|your-domain.atlassian.net|${JIRA_DOMAIN}|g' \
+  ${PROMPT_PATH} \
+&& cd /workspace && git clone ${REPO_URL} repo && cd repo"
+
+# The stored prompt is only a pointer to the fetched file.
 PROMPT_TMP=$(mktemp)
 trap 'rm -f "$PROMPT_TMP"' EXIT
-sed \
-  -e "s|https://github.com/your-org/your-dbt-project.git|${REPO_URL}|g" \
-  -e "s|your-domain.atlassian.net|${JIRA_DOMAIN}|g" \
-  "${SCRIPT_DIR}/on-the-loop-prompt.md" > "$PROMPT_TMP"
+cat > "$PROMPT_TMP" <<EOF
+Your instructions are maintained in GitHub and were fetched by the pre-run hook.
+
+Read \`${PROMPT_PATH}\` in full and follow it exactly.
+
+If that file is missing or empty, do nothing else: report that the pre-run
+hook failed to fetch the prompt and stop.
+EOF
 
 create_automation() {
   cortex automation create \
@@ -95,7 +115,7 @@ create_automation() {
     --schedule "$SCHEDULE" \
     --timezone "$TIMEZONE" \
     --github "${GITHUB_SECRET}" \
-    --pre-run-hook "source /workspace/_ci_secrets.env && cd /workspace && git clone ${REPO_URL} repo && cd repo" \
+    --pre-run-hook "$PRE_RUN_HOOK" \
     ${CONN_ARGS[@]+"${CONN_ARGS[@]}"}
 }
 
@@ -103,7 +123,12 @@ create_automation() {
 # loses its run history. `cortex automation update` only exists in CLI >= 1.2.18
 # and only changes the prompt/schedule, so use --recreate when the GitHub
 # secret or pre-run hook changes.
-if cortex automation describe "$NAME" ${CONN_ARGS[@]+"${CONN_ARGS[@]}"} >/dev/null 2>&1; then
+if EXISTING=$(cortex automation describe "$NAME" ${CONN_ARGS[@]+"${CONN_ARGS[@]}"} 2>/dev/null); then
+  # Automations registered before prompts were fetched from GitHub have the
+  # old pre-run hook, which `update` can't change, so they must be recreated.
+  if ! grep -q "/workspace/plugin/automations" <<<"$EXISTING"; then
+    RECREATE=true
+  fi
   if [ "$RECREATE" = false ] && cortex automation update --help 2>&1 | grep -q "^cortex automation update"; then
     echo "Updating existing automation in place..."
     cortex automation update "$NAME" \

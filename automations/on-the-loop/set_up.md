@@ -40,8 +40,21 @@ bash automations/on-the-loop/register.sh -c my-connection
 The script will:
 1. Detect your Snowflake user
 2. Show the configuration for confirmation
-3. Drop any existing `on_the_loop_responder` automation
-4. Register the new automation with a weekday 9am Europe/London schedule
+3. Update the existing `on_the_loop_responder` automation in place, or
+   recreate it if it predates GitHub-fetched prompts or you pass `--recreate`
+4. Resume it on a weekday 9am Europe/London schedule
+
+## Changing what the automation does
+
+The prompt is **not** stored in Snowflake. Each run clones this repo's default
+branch and follows `automations/on-the-loop/on-the-loop-prompt.md`, with the
+values from `config.env` filled in. To change the automation's behaviour,
+open a PR against that file; it takes effect on the next run after merge,
+with no re-registration.
+
+Re-run `register.sh` only to change the schedule, the GitHub secret, or the
+pre-run hook. The automation still runs as the person who registered it, so
+only they can suspend, resume, or view its run history.
 
 ## Management
 
