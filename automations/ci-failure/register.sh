@@ -49,9 +49,12 @@ PLUGIN_REPO_URL="${PLUGIN_REPO_URL:-$(git -C "$AUTO_DIR" remote get-url origin)}
 PROMPT_PATH=/workspace/plugin/automations/ci-failure/ci-failure-prompt.md
 
 # Detect current Snowflake user
+# Set SF_USER to skip detection. cortex exec reads stdin, so give it
+# /dev/null or it swallows the answers to the prompts below.
+if [ -z "${SF_USER:-}" ]; then
 echo "Detecting Snowflake user..."
 SF_USER=$(cortex exec --max-turns 1 --no-history --format json ${CONN_ARGS[@]+"${CONN_ARGS[@]}"} \
-  "Run this SQL and return ONLY the result value, nothing else: SELECT CURRENT_USER()" 2>/dev/null \
+  "Run this SQL and return ONLY the result value, nothing else: SELECT CURRENT_USER()" </dev/null 2>/dev/null \
   | python3 -c "import sys,json
 for line in sys.stdin:
   try:
@@ -59,6 +62,7 @@ for line in sys.stdin:
     if d.get('type')=='result' and d.get('result'):
       print(d['result'].strip()); break
   except: pass" 2>/dev/null || true)
+fi
 
 if [ -z "$SF_USER" ]; then
   echo "Could not detect Snowflake user. Falling back to \$USER."
@@ -85,7 +89,8 @@ read -p "Continue? [y/N] " -r
 [[ $REPLY =~ ^[Yy]$ ]] || { echo "Aborted."; exit 0; }
 
 # Each fire: fetch the latest prompt, fill in this team's config values, then
-# clone the dbt project as before.
+# re-clone the dbt project. /workspace persists between fires, so a leftover
+# repo/ would make git clone fail.
 PRE_RUN_HOOK="source /workspace/_ci_secrets.env \
 && rm -rf /workspace/plugin \
 && git clone --depth 1 ${PLUGIN_REPO_URL} /workspace/plugin \
@@ -94,6 +99,7 @@ PRE_RUN_HOOK="source /workspace/_ci_secrets.env \
   -e 's|your-domain.atlassian.net|${JIRA_DOMAIN}|g' \
   -e 's|https://cloud.getdbt.com/deploy/<your-account-id>/projects/<your-project-id>/runs/|${DBT_CLOUD_RUN_URL_PREFIX}|g' \
   ${PROMPT_PATH} \
+&& rm -rf /workspace/repo \
 && cd /workspace && git clone ${REPO_URL} repo && cd repo"
 
 # The stored prompt is only a pointer to the fetched file.
