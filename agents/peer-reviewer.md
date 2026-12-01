@@ -60,6 +60,7 @@ For each changed model, evaluate and flag where relevant:
     - **Layout/naming → Low.** Singular test not at
       `tests/models/<layer>/<domain>/assert_<model>__<invariant>.sql`, or missing the
       `-- <ticket-id>: <invariant>` header.
+      Unit tests not in `<model>.unit_tests.yml` next to the model they test.
     - Also: could an `event_time` config be added? (Suggestion.)
 11. **Analyst usability (marts)** — business-friendly columns, clear grain.
 12. **Data-change context** — read the `output-validator`'s data-delta findings (row

@@ -107,10 +107,15 @@ Every model MUST have:
 - A model description that explains **why the model exists** (its business purpose),
   not just what columns it has.
 - Column-level descriptions that add meaning beyond restating the column name.
-- Tests defined in YAML (see §5).
+- Tests defined in YAML (see §5). Generic column tests (e.g. `unique`, `not_null`,
+  `relationships`, `accepted_values`) sit with their column in `<model>.yml`.
+- Unit tests, if any, in `<model>.unit_tests.yml` in the same directory, holding only
+  `version: 2` and a `unit_tests:` block of tests for that model
+  (e.g. `orders.sql` → `orders.unit_tests.yml`). No shared unit-test files.
 
-**Fail if:** the YAML file is missing, the model or its columns lack descriptions, or
-no tests are defined.
+**Fail if:** the YAML file is missing, the model or its columns lack descriptions,
+no tests are defined, or a unit test is defined anywhere other than
+`<model>.unit_tests.yml` for the model it tests.
 
 ---
 
@@ -130,10 +135,11 @@ tested with both `unique` and `not_null`, or a source lacks freshness configurat
 
 ### 5a. Test strategy (blocking)
 
-The full standard lives in the project's testing ADR (dbt-pipelines: ADR-007). Summary:
+The full standard lives in the project's testing ADR (dbt-pipelines: ADR-016). Summary:
 
-- **Test type.** Column contracts (PK, nulls, FK, enums) → YAML generic tests.
-  Transformation logic → dbt `unit_tests:` with fixtures. Cross-row/cross-model
+- **Test type.** Column contracts (PK, nulls, FK, enums) → YAML generic tests in
+  `<model>.yml`. Transformation logic → dbt `unit_tests:` with fixtures, in
+  `<model>.unit_tests.yml` (§4). Cross-row/cross-model
   invariants on real data → singular test at
   `tests/models/<layer>/<domain>/assert_<model>__<invariant>.sql` with a
   `-- <ticket-id>: <invariant in plain English>` header.
@@ -311,7 +317,7 @@ column changes.*
 
 ---
 
-## 14. Architecture Decision Records (non-blocking, discovery mandatory)
+## 14. Architecture Decision Records (discovery mandatory; ADR PRs blocking)
 
 - ADRs live in the location named in the Project Profile.
 - Agents and contributors MUST consult the ADR index during discovery for any
@@ -324,3 +330,13 @@ column changes.*
   `Superseded by ADR-NNN`.
 - Feature-scoped decisions stay in decision comments and the PR body (§10). Only decisions that
   generalise across the project belong in the ADR registry.
+- **An ADR ships in its own PR (blocking).** Because ADRs set rules for every later
+  change, a human must read each one in full before it merges. The PR contains only
+  ADR changes: the new ADR, the superseded ADR's status line, and the ADR index.
+  Code, tests, CI and AGENTS.md changes that implement or depend on the ADR go in a
+  later PR, opened after the ADR PR merges.
+  - Agents may open an ADR PR but MUST NOT merge it, and MUST NOT mark an ADR
+    `Accepted` without explicit human sign-off. Draft it as `Proposed`; the human
+    who reads it sets `Accepted`.
+  - **Fail if:** a PR adds or changes an ADR alongside any non-ADR file, or an ADR
+    PR is merged without a human approval.
