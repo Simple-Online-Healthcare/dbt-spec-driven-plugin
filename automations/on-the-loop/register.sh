@@ -15,11 +15,23 @@
 # Usage:
 #   bash automations/on-the-loop/register.sh
 #   bash automations/on-the-loop/register.sh -c my-connection
+#   bash automations/on-the-loop/register.sh --recreate [-c my-connection]
+#     (drop + create instead of updating in place; needed when the GitHub
+#      secret or pre-run hook changes)
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 AUTO_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+NAME=on_the_loop_responder
+SCHEDULE="weekdays at 9am"
+TIMEZONE=Europe/London
+
+RECREATE=false
+if [ "${1:-}" = "--recreate" ]; then
+  RECREATE=true
+  shift
+fi
 CONN_ARGS=("$@")
 
 # Load config (non-secret values: repo URL, Jira domain, etc.)
@@ -34,7 +46,7 @@ source "$CONFIG_FILE"
 
 # Detect current Snowflake user
 echo "Detecting Snowflake user..."
-SF_USER=$(cortex exec --max-turns 1 --no-history --format json "${CONN_ARGS[@]}" \
+SF_USER=$(cortex exec --max-turns 1 --no-history --format json ${CONN_ARGS[@]+"${CONN_ARGS[@]}"} \
   "Run this SQL and return ONLY the result value, nothing else: SELECT CURRENT_USER()" 2>/dev/null \
   | python3 -c "import sys,json
 for line in sys.stdin:
@@ -63,13 +75,10 @@ echo "  Workspace:     USER\$${SF_USER}.PUBLIC.DEFAULT\$ (/_ci_secrets.env)"
 echo "  Prompt:        ${SCRIPT_DIR}/on-the-loop-prompt.md"
 echo "  Repo:          $REPO_URL"
 echo "  Jira domain:   $JIRA_DOMAIN"
-echo "  Schedule:      weekdays at 9am Europe/London"
+echo "  Schedule:      $SCHEDULE $TIMEZONE"
 echo ""
 read -p "Continue? [y/N] " -r
 [[ $REPLY =~ ^[Yy]$ ]] || { echo "Aborted."; exit 0; }
-
-echo "Dropping existing automation (if any)..."
-cortex automation drop on_the_loop_responder "${CONN_ARGS[@]}" 2>/dev/null || true
 
 # Substitute placeholders in the prompt template
 PROMPT_TMP=$(mktemp)
@@ -79,18 +88,45 @@ sed \
   -e "s|your-domain.atlassian.net|${JIRA_DOMAIN}|g" \
   "${SCRIPT_DIR}/on-the-loop-prompt.md" > "$PROMPT_TMP"
 
-echo "Creating automation..."
-cortex automation create \
-  --name on_the_loop_responder \
-  --prompt-file "$PROMPT_TMP" \
-  --schedule "weekdays at 9am" \
-  --timezone Europe/London \
-  --github "${GITHUB_SECRET}" \
-  --pre-run-hook "source /workspace/_ci_secrets.env && cd /workspace && git clone ${REPO_URL} repo && cd repo" \
-  "${CONN_ARGS[@]}"
+create_automation() {
+  cortex automation create \
+    --name "$NAME" \
+    --prompt-file "$PROMPT_TMP" \
+    --schedule "$SCHEDULE" \
+    --timezone "$TIMEZONE" \
+    --github "${GITHUB_SECRET}" \
+    --pre-run-hook "source /workspace/_ci_secrets.env && cd /workspace && git clone ${REPO_URL} repo && cd repo" \
+    ${CONN_ARGS[@]+"${CONN_ARGS[@]}"}
+}
+
+# Prefer updating in place: drop + create resets the task to SUSPENDED and
+# loses its run history. `cortex automation update` only exists in CLI >= 1.2.18
+# and only changes the prompt/schedule, so use --recreate when the GitHub
+# secret or pre-run hook changes.
+if cortex automation describe "$NAME" ${CONN_ARGS[@]+"${CONN_ARGS[@]}"} >/dev/null 2>&1; then
+  if [ "$RECREATE" = false ] && cortex automation update --help 2>&1 | grep -q "^cortex automation update"; then
+    echo "Updating existing automation in place..."
+    cortex automation update "$NAME" \
+      --prompt-file "$PROMPT_TMP" \
+      --schedule "$SCHEDULE" \
+      --timezone "$TIMEZONE" \
+      ${CONN_ARGS[@]+"${CONN_ARGS[@]}"}
+  else
+    echo "Recreating automation..."
+    cortex automation drop "$NAME" ${CONN_ARGS[@]+"${CONN_ARGS[@]}"}
+    create_automation
+  fi
+else
+  echo "Creating automation..."
+  create_automation
+fi
+
+# Always end in a started state, whichever path ran above.
+echo "Resuming automation..."
+cortex automation resume "$NAME" ${CONN_ARGS[@]+"${CONN_ARGS[@]}"}
 
 echo ""
-echo "Done. Verify with: cortex automation describe on_the_loop_responder"
+echo "Done. Verify with: cortex automation describe $NAME"
 echo ""
 echo "If you haven't set up secrets yet, see: automations/ci-failure/set_up.md"
 echo "(The on-the-loop automation shares the same prerequisites.)"
