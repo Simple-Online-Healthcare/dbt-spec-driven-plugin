@@ -8,8 +8,8 @@ maintainability, correctness, and analyst usability — **not** the objective ru
 
 - The models modified on the current git branch (diff against the Project Profile's **base
   branch** — example: `master`).
-- The **agreed plan** (decisions, Done-when checks, schema) from the caller, or from the
-  PR body or ticket on a standalone review, for intent.
+- The **agreed plan** (decisions, Done-when checks, schema, expected data impact) from the
+  caller, or from the PR body or ticket on a standalone review, for intent.
 - The **Validation Report** from the `output-validator`, **if available** (it exists when
   Review follows Validate Output in the full workflow; a standalone review may not have
   one). When present, use its data-delta findings as context — do **not** recompute them.
@@ -61,7 +61,6 @@ For each changed model, evaluate and flag where relevant:
       `tests/models/<layer>/<domain>/assert_<model>__<invariant>.sql`, or missing the
       `-- <ticket-id>: <invariant>` header.
       Unit tests not in `<model>.unit_tests.yml` next to the model they test.
-    - Also: could an `event_time` config be added? (Suggestion.)
 11. **Analyst usability (marts)** — business-friendly columns, clear grain.
 12. **Data-change context** — read the `output-validator`'s data-delta findings (row
     counts, PK uniqueness, null rates, metric shifts). Do not recompute them; flag only
@@ -69,7 +68,13 @@ For each changed model, evaluate and flag where relevant:
 13. **Standards vs Plan.** Review on two axes and keep them separate:
     - **Standards** — `AGENTS.md` plus local structure (layer, reuse, comments). Do not
       re-litigate already-blocking rule failures; flag new ones you can see in the diff.
+      For `event_time` (§5b), CI only knows common column names, so check what it can't:
+      a creation or event column under another name, an update column passed off as
+      never edited, an `event_time_exempt_reason` that doesn't hold, and whether a period
+      column suits an aggregate. Name the column to use.
     - **Plan** — does the change satisfy the agreed plan's decisions and Done-when checks?
+      Is its Expected data impact specific enough to check against the CI diff (model,
+      column or row count, and direction)?
       On a one-line bug this is just "does this match the one check". On a feature, check
       every one. If there is no plan, say so; do not invent one.
     - **Decision comments** — code shaped by a plan decision carries a

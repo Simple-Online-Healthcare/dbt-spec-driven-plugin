@@ -27,6 +27,7 @@ Without it, interactive mode is assumed.
 | Phases, sub-agents, `AGENTS.md` rules | As in the skill | Unchanged |
 | Decision needing a fact someone else owns, with no evidence to recommend from | Ask who owns it | Comment on the ticket with the question, leave `TODO(<ticket>)` at the spot, push the branch, stop |
 | Needs-human validation checks | Human sign-off | Report and stop before Ship |
+| CI data compare shows the plan was wrong | Settle the plan with the user | Report on the ticket and PR, and stop |
 | Repeated failure | Discuss with user | Stop after three attempts on the same problem |
 | CI waiting | Human may check in | One blocking `--watch` call with a timeout; don't poll |
 | PR merge | Never | Never |
@@ -65,6 +66,8 @@ Stop only when nothing can move without a person:
 - The same problem has survived three fix attempts.
 - CI fails for data or infrastructure reasons (including failures also present on the
   base branch).
+- The CI data compare shows the plan itself was wrong (e.g. the expected change can't
+  happen as planned).
 
 When stopping, say what was done, what's blocked, and what's needed, on the ticket and
 in the final message.
@@ -101,12 +104,15 @@ Fix: stg_orders produces duplicate rows due to missing dedup on the refresh time
 → Discover: reads stg_orders and its source, writes the failing query (412 dup keys),
   finds the sibling stg_ model that already dedups the same way
 → Decide: the precedent settles the dedup key; no questions. Plan: Done when dup count
-  on order_id = 0 (Objective); added to ticket
+  on order_id = 0 (Objective); expected data impact: stg_orders rows 412 fewer
+  (duplicates removed), no column values change; added to ticket
 → Build: QUALIFY dedup with a DATA-789 comment; unique test on order_id, seen to fail
   before the fix; build + test pass
 → output-validator: Self-validatable YES, 412 rows removed, all were duplicates
 → peer-reviewer: no High/Medium; one Low logged to _issues.md
-→ Ship: PR with plan + validation summary; ci-interpreter PASS; every CodeRabbit comment fixed, logged or rejected, rejections listed in the PR body
+→ Ship: PR with plan + validation summary; ci-interpreter PASS, data compare PASS
+  (stg_orders: prod 412 duplicate keys, CI 0; nothing else changed); every CodeRabbit
+  comment fixed, logged or rejected, rejections listed in the PR body
   posted; advisory overlap finding given a verdict in the PR body; ticket moved to review
 ```
 

@@ -71,7 +71,8 @@ After the agent completes work and opens a PR, the ticket transitions to **Peer 
 
 1. Does the PR satisfy the agreed plan's decisions and Done-when checks?
 2. Do all tests pass (local + CI)?
-3. Does the Validation Report confirm data correctness?
+3. Does the Validation Report confirm data correctness, and does the CI data compare
+   match the plan's expected data impact?
 4. Does the code comply with `AGENTS.md`?
 5. Is the change safe to merge (no unintended side effects)?
 

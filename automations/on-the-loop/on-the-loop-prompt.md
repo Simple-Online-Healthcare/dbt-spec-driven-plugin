@@ -91,11 +91,12 @@ Intent: Fix — <summary from ticket description with error details>
 
 The workflow will:
 1. Discover the root cause in the codebase
-2. Write the plan (decisions, Done-when checks) to the ticket and, at ship, the PR body
+2. Write the plan (decisions, Done-when checks, expected data impact) to the ticket and,
+   at ship, the PR body
 3. Implement the fix following AGENTS.md rules
 4. Validate the output (must be self-validatable for scheduled mode)
 5. Peer-review the change
-6. Ship: commit, push, open PR, interpret CI
+6. Ship: commit, push, open PR, interpret CI and compare the CI build against prod
 
 ### 3d. Handle the outcome
 

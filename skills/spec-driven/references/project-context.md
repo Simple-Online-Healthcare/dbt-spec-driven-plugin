@@ -24,7 +24,7 @@ Do not capture:
 | Kind | Where | Job |
 |------|-------|-----|
 | Durable glossary | the **context ledger** named in the AGENTS.md Project Profile (example: `docs/data-team-context.md` in the **dbt repo**) | Terms + verified constraints that outlive the ticket. |
-| Ticket plan | Ticket while working, PR body at ship | Decisions, Done-when checks, schema change. |
+| Ticket plan | Ticket while working, PR body at ship | Decisions, Done-when checks, schema change, expected data impact. |
 | Decision rationale | `-- <ticket-id>:` comments next to the code; model YAML `description` for grain/purpose | Why the code is this way. Found where it's read. |
 | ADR | `docs/adr/` in the **dbt repo**, rare | Only if hard to reverse AND surprising AND a real trade-off. |
 
