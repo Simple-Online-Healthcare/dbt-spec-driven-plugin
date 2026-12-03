@@ -53,7 +53,9 @@ divergent forks. The values shipped in `AGENTS.example.md` are a worked example.
 - A dbt data-diff package for `output-validator` — `audit_helper` (+ `dbt_utils`) by
   default; swap via the Profile's data-diff tool.
 - Optional: an MCP tool for your ticketing system; a CI system whose results surface as
-  GitHub checks for the `ci-interpreter` agent.
+  GitHub checks for the `ci-interpreter` agent. For its CI-vs-prod data compare: dbt Cloud
+  CI jobs and a Snowflake role that can read the CI build schemas (Profile: CI build
+  relations).
 
 ## Install
 
@@ -72,7 +74,7 @@ divergent forks. The values shipped in `AGENTS.example.md` are a worked example.
 2. **Decide** — one question at a time: the decision, why it matters, the evidence,
    options with consequences, and a recommendation. In scheduled mode the recommendation
    is accepted and listed under "Decided unattended" in the PR. Ends with the agreed plan
-   (decisions, Done-when checks, schema) on the ticket.
+   (decisions, Done-when checks, schema, expected data impact) on the ticket.
 3. **Build** — code and tests that satisfy `AGENTS.md`, matching the precedent, with
    `-- <ticket-id>:` comments where a decision shaped the code.
 4. **Validate output** — `output-validator` checks the data against the baseline and
@@ -80,8 +82,10 @@ divergent forks. The values shipped in `AGENTS.example.md` are a worked example.
    reconciliation when a check names it.
 5. **Review** — `peer-reviewer` on two axes: Standards vs Plan, plus an advisory
    change-aware Architecture section (new concerns in the diff only).
-6. **Ship** — commit, push, open PR, interpret CI via `ci-interpreter`, answer automated
-   review comments, and give a verdict on each advisory CI finding (e.g. model overlap).
+6. **Ship** — commit, push, open PR, interpret CI via `ci-interpreter` (including a diff of
+   the CI build against prod, checked against the plan's expected data impact), answer
+   automated review comments, and give a verdict on each advisory CI finding and each
+   unexpected data change.
 
 ### Why there's so little enforcement
 

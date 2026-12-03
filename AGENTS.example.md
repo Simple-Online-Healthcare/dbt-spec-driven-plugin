@@ -42,6 +42,7 @@
 | dbt Cloud API | Base URL `https://cloud.getdbt.com` (see [regional endpoints](agents/dbt-cloud-parser.md)), account ID `<your-account-id>`, secret `dbt_cloud_token` |
 | Data-diff tool | `audit_helper` (`compare_relations` / `compare_queries`) |
 | Output-validation baseline | production/main relations (diffed with the data-diff tool) |
+| CI build relations | `<ci_database>.DBT_CLOUD_PR_<ci_job_id>_<pr_number>[_<schema>].<model>` (exact name: `relation_name` in the CI run's manifest). CI job ID `<your-ci-job-id>`. Read the CI and prod relations with role `<ci-read-role>` on warehouse `<ci-warehouse>`. Trust them only while the PR is open and its CI run matches the PR head; dbt Cloud may drop them after the PR closes. |
 | Hash validation (refactors) | `HASH(*)` + `BIT_XOR_AGG`; clone baseline; exclude columns listed as hash-exclude in the agreed plan |
 | PR template | `.github/pull_request_template.md` |
 | Context ledger | `docs/data-team-context.md` (durable glossary in the **dbt repo**, not this plugin). Read it before planning any change. |
@@ -166,7 +167,33 @@ The full standard lives in the project's testing ADR (dbt-pipelines: ADR-016). S
 falsification, a logic-bearing model has only structural tests, or a requirement is
 neither tested nor listed as a Gap.
 
-*Recommended (not blocking): `event_time` config where applicable.*
+### 5b. `event_time` config (blocking)
+
+- Every new or changed model MUST set `config: event_time:` when its output has a column
+  recording when the row came into being: the event or creation time (`created_at`,
+  `ordered_at`, `event_tstamp`, `occurred_at`…). For aggregate tables, use the period
+  column (`date`, `month`).
+- **Never** use a column that changes when the row is edited or reloaded: `updated_at`,
+  `last_login`, `_loaded_at`, `_sdc_received_at`, `_fivetran_synced` and similar. If an
+  edit can move the value, a row changed in prod after the CI build falls outside the
+  compared window on one side only and shows as added or deleted. The one exception is a
+  column that only looks like an update column but is written once and never changed
+  (e.g. `updated_at` on an append-only status log): keep it and say why in
+  `event_time_exempt_reason`.
+- **Exempt:** models with no such column (e.g. lookup or current-state dimensions): record
+  the reason in the model YAML as `config: meta: event_time_exempt_reason:`. Semantic views
+  and ephemeral models are out of scope and need no reason. Peer review judges whether a
+  recorded reason holds.
+- A changed model whose existing `event_time` uses an update or load column must be moved
+  to the creation/event column in the same PR.
+
+**Fail if:** a new or changed model has a suitable column but no `event_time` and no
+`event_time_exempt_reason`; uses an update or load column as `event_time` without an
+exempt reason; or names a column the model does not have.
+
+*Why: dbt Cloud compare changes uses `event_time` to compare CI and prod over the same
+time window only. Without it, the diff is dominated by rows that are newer on one side,
+and real changes are hard to see.*
 
 ---
 
@@ -219,6 +246,9 @@ Before a PR can merge:
 - SQL passes **SQLFluff** linting (config path in the Project Profile).
 - Outputs are validated against the agreed plan's Done-when checks — Objective checks
   pass, and any Needs-human checks have explicit human sign-off.
+- The CI build's diff against prod matches the PR's **Expected data impact**: every
+  planned change is present, no must-not-change model changed, and every unexpected
+  change has a verdict in the PR.
 
 **Fail if:** any of the above is not met.
 

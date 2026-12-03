@@ -101,9 +101,13 @@ your reply and put it on the ticket:
   ground truth) or **Needs-human** (a judgement).
 - **Files:** what changes.
 - **Schema:** columns added or changed with types, and the grain, even if unchanged.
+- **Expected data impact:** what the CI compare against prod should show: the columns or
+  row counts that change, and in which direction, plus the models whose output must not
+  change. "None" for a change with no data effect. `ci-interpreter` checks the CI diff
+  against this.
 - **Risks:** from discovery.
 
-This plan is what `output-validator` and `peer-reviewer` check against.
+This plan is what `output-validator`, `peer-reviewer` and `ci-interpreter` check against.
 
 **ADRs.** ADRs record approaches that other changes will repeat. If there's no precedent
 for the approach and other models will copy it or depend on its semantics (a new identity
@@ -184,12 +188,18 @@ new in the diff only; pre-existing debt is Context).
    no unrelated files from a stash or another branch.
 3. Commit with the ticket ID (`DATA-123: <summary>`), push, and open the PR from the
    repo's template. The body carries the summary, the agreed plan (decisions, Done when,
-   schema), the validation result and, in scheduled mode, **Decided unattended**.
-4. Delegate to `ci-interpreter` to watch checks to completion.
-   - **PASS**: done.
+   schema, expected data impact), the validation result and, in scheduled mode,
+   **Decided unattended**.
+4. Delegate to `ci-interpreter` with the PR and the plan's **Expected data impact**. It
+   watches checks to completion and compares the CI build against prod.
+   - **PASS** (checks pass and the data compare passes): done.
    - **FAIL (code/test)**: fix, re-push, re-check.
    - **FAIL (data/infra)**, including failures that also fail on the base branch: say so
      plainly with evidence and the suggested next action. Don't retry blindly.
+   - **Data compare FAIL** (a planned change is absent, or a must-not-change model
+     changed): treat as code/test. If the diff shows the plan itself was wrong, settle it
+     with the user (scheduled: stop and report), then update the plan in the PR body.
+   - **Data compare NOT RUN**: say why in the PR body. Don't claim the change worked.
 5. Resolve every CodeRabbit comment (and other automated reviewer comments) on the PR.
    Follow the **CodeRabbit resolution** section of the `ci-loop` skill: each comment ends
    as **Fixed**, **Logged** to `_issues.md` (minor), or **Rejected** (with a reason). None
@@ -197,9 +207,12 @@ new in the diff only; pre-existing debt is Context).
    its reason in the session so the operator can overrule it. If a fix changes code, rerun
    the affected tests (and output validation if the data could change), commit, push, wait
    for CI again, and pick up any new CodeRabbit comments from that push.
-6. Give the user a one-line verdict on each **advisory finding** `ci-interpreter`
-   returned: acted on, not relevant (with the reason), or logged to `_issues.md`. Don't
-   drop one silently. In scheduled mode, put the verdicts in the PR body.
+6. Give the user a one-line verdict on each **advisory finding** and each **Unexpected**
+   data change `ci-interpreter` returned: acted on, not relevant (with the reason), or
+   logged to `_issues.md`. Don't drop one silently. Data-change verdicts always go in the
+   PR body, because the merge gate (`AGENTS.md` §9) checks them there; advisory verdicts
+   go there in scheduled mode. Put the Expected-and-present results in the PR body as the
+   evidence that the change landed.
 7. Move the ticket to the review status. Never merge.
 
 ---
@@ -220,6 +233,7 @@ body with its evidence. Stop only when:
 - validation returns Needs-human checks: report them and stop before Ship;
 - the same problem has survived three fix attempts: report what you tried and stop;
 - CI fails for data/infra reasons: report and stop.
+- the CI data compare shows the plan itself was wrong: report and stop.
 
 Fix High peer-review issues; fix Medium where reasonable; log Low and suggestions.
 
@@ -243,8 +257,8 @@ creation?" There's no evidence, no consequence and no recommendation, so the use
 redo the discovery to answer it.
 
 **A PR body:** summary; decisions with their answers; Done when with each check's
-result; schema change; validation result; Decided unattended (scheduled only);
-`_issues.md` entries added.
+result; schema change; expected data impact and what the CI compare showed; validation
+result; Decided unattended (scheduled only); `_issues.md` entries added.
 
 ---
 

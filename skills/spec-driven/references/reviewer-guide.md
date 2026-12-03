@@ -11,10 +11,11 @@ AI-generated PRs include artifacts that human PRs typically don't:
 
 | Artifact | Location | Purpose |
 |----------|----------|---------|
-| **Agreed plan** | PR body (also on the ticket) | Decisions with their answers, Done-when checks, schema change |
+| **Agreed plan** | PR body (also on the ticket) | Decisions with their answers, Done-when checks, schema change, expected data impact |
 | **Decided unattended** | PR body, scheduled runs only | Recommendations the agent accepted with no human asked. Read these first |
 | **Decision comments** | `-- <ticket-id>:` next to the code they explain | Why a line is the way it is, and what was rejected |
 | **Validation summary** | PR body | Data correctness evidence from `output-validator` |
+| **CI data compare** | PR body | The CI build diffed against prod by `ci-interpreter`, sorted against the expected data impact, with a verdict on each unexpected change |
 | **Issues log** (`_issues.md`) | `dbt/models/<folder>/`; plugin-only: nearest changed-path `_issues.md`, or skip if there is no models tree | Unimplemented peer-review suggestions and unacted-on Introduced architecture findings (not Context) |
 | **Verbose commit messages** | Git log | Reference ticket ID |
 
@@ -33,6 +34,8 @@ unattended** item is one you'd have chosen; if not, reject with the answer you w
 - CI checks should be green.
 - The validation summary in the PR body confirms data correctness — and says which
   criteria were checked against data versus by reading the SQL.
+- The CI data compare shows the expected data impact landed: no planned change missing,
+  no must-not-change model changed, and a verdict on every unexpected change.
 - If CI is red, do not approve — even if the code looks fine.
 
 ### 3. AGENTS.md compliance?
@@ -43,6 +46,7 @@ Spot-check against the blocking rules:
 - No hardcoded references (§3)?
 - Documentation present (§4)?
 - Primary key tests exist (§5)?
+- `event_time` set to a creation/event column, or an exempt reason that holds (§5b)?
 - Non-obvious logic commented (§10)?
 
 You don't need to verify every rule — the agent and peer-reviewer sub-agent already
@@ -70,6 +74,7 @@ All of these must be true:
 - [ ] CI checks pass (green).
 - [ ] The plan's decisions and Done-when checks are satisfied.
 - [ ] Data validation is clean.
+- [ ] The CI data compare matches the expected data impact.
 - [ ] Code is correct and safe.
 - [ ] No AGENTS.md violations visible.
 
