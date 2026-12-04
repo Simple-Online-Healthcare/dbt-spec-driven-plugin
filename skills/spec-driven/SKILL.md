@@ -51,6 +51,13 @@ from, so it has to be in your context.
 - **Read the nearest existing implementation of the same kind of change** (a sibling
   metric, a similar fix) and follow its conventions: file layout, one YAML per model,
   existing macros, test style. Most rework comes from skipping this.
+- **Before proposing anything new** (a model, macro or column), search for what already
+  produces it: models at the same grain or over the same `ref()`/`source()` inputs, YAML
+  descriptions covering the same business question, macros with the same logic, and the
+  Profile's downstream consumer repos (Looker, semantic views). List each candidate with
+  its path and whether it already covers the need, could be extended to, or doesn't fit
+  (and why). Work down the `AGENTS.md` §13 ladder; don't descend a rung you haven't ruled
+  out. A bug fix or refactor inside one existing model can skip this.
 - Check the ADR index for the domain. Note whether a precedent exists: an ADR, or an
   in-repo implementation of the same approach.
 - Test every assumption in the ticket against the code or the data. Record which held and
@@ -90,6 +97,10 @@ Ask with `ask_user_question`, recommended option first. Carry each answer forwar
 user's words**. Don't widen it ("graph only for stableID" is not "graph only for every ID
 type"). If an answer reopens an earlier one, say so and re-ask that one.
 
+**New versus existing.** If discovery found an existing model that plausibly covers or
+could be extended to cover the need, and you're recommending a new one, that is a Decide
+question with the candidates as evidence. Don't make the call yourself.
+
 If a fact needed for a decision is owned by someone else and there's no evidence to base a
 recommendation on, don't invent one. Ask who owns it.
 
@@ -100,6 +111,9 @@ your reply and put it on the ticket:
 - **Done when:** the checks that prove it, each marked **Objective** (checkable against
   ground truth) or **Needs-human** (a judgement).
 - **Files:** what changes.
+- **Reuse:** the §13 rung landed on, each existing model or macro considered with why it
+  was used or rejected, and for any new model why extending an existing one didn't work.
+  "Extends `<model>`" is enough for a change inside one existing model.
 - **Schema:** columns added or changed with types, and the grain, even if unchanged.
 - **Expected data impact:** what the CI compare against prod should show: the columns or
   row counts that change, and in which direction, plus the models whose output must not
@@ -188,7 +202,7 @@ new in the diff only; pre-existing debt is Context).
    no unrelated files from a stash or another branch.
 3. Commit with the ticket ID (`DATA-123: <summary>`), push, and open the PR from the
    repo's template. The body carries the summary, the agreed plan (decisions, Done when,
-   schema, expected data impact), the validation result and, in scheduled mode,
+   reuse, schema, expected data impact), the validation result and, in scheduled mode,
    **Decided unattended**.
 4. Delegate to `ci-interpreter` with the PR and the plan's **Expected data impact**. It
    watches checks to completion and compares the CI build against prod.
@@ -257,7 +271,7 @@ creation?" There's no evidence, no consequence and no recommendation, so the use
 redo the discovery to answer it.
 
 **A PR body:** summary; decisions with their answers; Done when with each check's
-result; schema change; expected data impact and what the CI compare showed; validation
+result; reuse (rung and candidates rejected); schema change; expected data impact and what the CI compare showed; validation
 result; Decided unattended (scheduled only); `_issues.md` entries added.
 
 ---

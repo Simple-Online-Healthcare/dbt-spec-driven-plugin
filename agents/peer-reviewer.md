@@ -85,6 +85,12 @@ For each changed model, evaluate and flag where relevant:
     where `dbt_utils.union_relations` applies, and any SQL written below a higher §13
     rung that applied. Treat these as blocking §13 findings, not Architecture findings;
     do not duplicate or reclassify them as advisory or Context. Name the unused macro.
+    **Reuse field.** For each new model, macro or mart column in the diff, check the
+    plan's **Reuse** entry. Missing, or no existing candidates named, → **Medium**. Then
+    do your own quick search (same grain, same inputs, same YAML description purpose). An
+    existing model that covers or could be extended to cover the need, and that the Reuse
+    entry doesn't mention or dismisses without a real reason → **Medium**, naming that
+    model. This is not advisory and does not move to item 17.
 15. **Unverified claims.** Flag assertions about coverage, grain, or "output identical"
     that are not backed by a query, fingerprint MATCH, or Validation Report evidence. Flag any data criterion marked
     PASS from SQL inspection alone.
