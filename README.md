@@ -15,7 +15,8 @@ This plugin is **Cortex-only**. There is no adapter layer for other IDEs.
 | Component | Purpose |
 |-----------|---------|
 | `AGENTS.example.md` | The mandatory, blocking engineering rules + a **Project Profile** (the only team-specific block). Copy to your dbt repo root as `AGENTS.md` and edit the Profile. |
-| `skills/spec-driven/` | The single workflow skill. Routes by intent (feature / bug / refactor / standalone review / standalone docs) and runs the phases. |
+| `skills/spec-driven/` | The single workflow skill. Routes by intent (feature / change / bug / refactor / standalone review / standalone docs) and runs the phases. |
+| `skills/create-ticket/` | Writes Jira tickets and epics an agent can pick up: classifies by area and work type, splits into one ticket per PR, checks for duplicates and links, inspects `AGENTS.md` and the ADRs, and labels each ticket `decision-free` or `needs-decision` with its open questions. |
 | `agents/` | Sub-agents: `output-validator`, `peer-reviewer`, `ci-interpreter`, plus `semantic-view-author` / `quality-auditor` / `dbt-cloud-parser`. |
 | `skills/ci-failure-responder/` | Responds to dbt Cloud job failures: creates a Jira bug ticket and triggers the SDD bug-fix workflow in scheduled mode. |
 | `skills/{spec-review,spec-debt,verify-this,ci-loop,quality-audit,pr-ergonomics,work-summary}/` | Optional side doors. Never injected into a one-line bug. |

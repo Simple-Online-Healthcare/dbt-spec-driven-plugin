@@ -37,7 +37,7 @@
 | Models location | `dbt/models/` (also where `<model>_issues.md` review ledgers are written) |
 | Lint config | `dbt/.sqlfluff` (SQLFluff) |
 | Base branch | `master` |
-| Ticketing | Jira — update tickets via the `jira_update_issue` MCP tool |
+| Ticketing | Jira project `DATA`, via the `atlassian-jir2` MCP connector (`mcp_atlassian-jir2_jira_get` / `_post` / `_put`). Default assignee: the person or automation creating the ticket. Labels: one area label (`dbt-feature`, `dbt-change`, `dbt-bug`, `dbt-refactor`, `tests`, `ci-checks`, `architecture`, `ai-workflow`, `analysis`, `reporting`, `other`) and one decision label (`decision-free` / `needs-decision`); see `skills/create-ticket/references/jira.md` |
 | CI system | dbt Cloud + Deep Hub; results surface as GitHub checks, polled via `gh` |
 | dbt Cloud API | Base URL `https://cloud.getdbt.com` (see [regional endpoints](agents/dbt-cloud-parser.md)), account ID `<your-account-id>`, secret `dbt_cloud_token` |
 | Data-diff tool | `audit_helper` (`compare_relations` / `compare_queries`) |

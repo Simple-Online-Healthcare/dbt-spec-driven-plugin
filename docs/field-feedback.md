@@ -11,6 +11,58 @@
 
 ---
 
+## create-ticket skill (Cortex, December 2026)
+
+**Branch:** `feature/create-ticket-skill`
+
+### Observations
+1. Tickets were being written from sessions, from bugs spotted mid-work, and by the
+   `daily-known-issues-fixer` automation from `_issues.md` files, each in a different
+   shape. The best template (Context, Proposed fix, Expected outcome, Validation per agent,
+   Why no human decision is needed) lived only inside that automation's prompt.
+2. The `daily-on-the-loop-bug-fix` automation picked up any Up Next ticket assigned to
+   its owner and judged suitability itself. Nothing on the ticket said whether a decision
+   was still open.
+3. `spec-driven` had no intent for "the agreed rule changes" (as opposed to "the output
+   is wrong by the agreed rule"), so behaviour changes were written as bugs or features.
+4. Splitting advice ("add source, build intermediate, create a mart is three tickets")
+   split by size, not by what "done" means, and ignored the splits the standards force:
+   an ADR in its own PR, LookML in a different repo.
+5. The plugin named Jira tools (`jira_update_issue`, `mcp_jira_jira_*`) that don't exist
+   in the connected environment.
+6. Jira's issueLink POST reads backwards: the `inwardIssue` key is the subject of the
+   outward wording ("blocks"). Existing `Blocks` links created by agents (DATA-2139/2140,
+   the TRK tickets on ADR DATA-2099) read backwards in Jira. Checked with
+   `issue in linkedIssues(<key>, "is blocked by")`, which uses the UI's wording.
+
+### Correct pattern
+- One ticket = one PR = one area/type. Size is not a reason to split.
+- Area label plus decision label on every ticket. Automations pick up `decision-free`.
+- Four dbt intents: feature, change, bug, refactor. A change needs the new rule's owner
+  named on the ticket.
+- Duplicate and link check before drafting; real `Blocks` / `Relates` links.
+- The ticket's Standards section is filled from the target repo's `AGENTS.md` and ADRs,
+  not from `AGENTS.example.md`.
+
+### Plugin actions taken
+| File | Change |
+|------|--------|
+| `skills/create-ticket/` | New skill, with `references/templates.md` and `references/jira.md` |
+| `skills/spec-driven/SKILL.md` | Change intent; Start reads Classification and Decisions; `create-ticket` in capability skills |
+| `references/scheduled-mode.md` | Change rows in candidates; pickup on `decision-free` |
+| `references/ticket-writing-standards.md` | Signals mapped to labels; template replaced by a pointer; split rule |
+| `AGENTS.example.md` | Ticketing Profile row: real connector, labels |
+
+**Follow-ups:**
+- `AGENTS.example.md` §5a still has the coverage floor that dbt-pipelines ADR-016
+  removed, and `agents/peer-reviewer.md` cites ADR-007.
+- The on-the-loop prompt requires a `code_test` label that the CI-failure prompt never
+  sets, and `JIRA_PROJECT` in `config.env` is never substituted.
+- `ci-failure-responder` and the README still name `mcp_jira_jira_*` tools.
+- dbt-pipelines `AGENTS.md` has no Ticketing row in its Profile.
+
+---
+
 ## Decision loop replaces spec files (Cortex, October 2026)
 
 **Branch:** `chore/decision-loop`
