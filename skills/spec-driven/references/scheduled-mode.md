@@ -90,8 +90,14 @@ final message (and on the ticket if stopping).
 | Bug fix with a known correct value | Good | Objective checks |
 | Behaviour-preserving refactor | Good | Output must match the baseline |
 | Feature following an existing pattern | Good | Few decisions, and the precedent settles most |
+| Change with the new rule's owner and answer on the ticket | Good | The rule is settled; before/after is checkable |
+| Change with no named owner of the new rule | Poor | The rule itself is an owner fact |
 | Feature with Needs-human checks | Poor | Will stop at validation |
 | New approach with no precedent | Poor | Every decision is accepted unattended; expect heavy PR review |
+
+Automations that pick tickets up should select on the `decision-free` label that
+`create-ticket` sets. A `needs-decision` ticket has at least one open question listed on
+it, and stays with a human until it's answered and relabelled.
 
 ---
 

@@ -3,6 +3,10 @@
 How to write tickets that qualify for "on the loop" autonomous execution. A well-written
 ticket is the single biggest factor in whether the agent succeeds or fails.
 
+The `create-ticket` skill writes tickets to this standard. Its template, and the
+Done-when required for each type, are in `skills/create-ticket/references/templates.md`.
+This page is the human-facing explanation.
+
 ---
 
 ## The 4 Qualifying Signals
@@ -16,36 +20,10 @@ Your ticket must have **all four** to be AI-executable:
 | 3 | **Clear requirements** | Could someone implement this without asking you follow-up questions? |
 | 4 | **No design decisions** | Is there an established pattern to follow, or does the implementer need to choose an approach? |
 
----
-
-## Ticket Template
-
-```markdown
-## Summary
-[One sentence: what needs to happen and why]
-
-## Requirements
-- WHEN [trigger], THE SYSTEM SHALL [behavior] SO THAT [rationale]
-- WHERE [condition], THE SYSTEM SHALL [behavior]
-(Use EARS notation or clear bullet points. Be specific about column names, table names,
-expected values.)
-
-## Validation Criteria
-- [ ] [Model/test] builds without error
-- [ ] [Specific test] passes (e.g., not_null on order_id)
-- [ ] Row count of [model] equals [expected / matches source]
-- [ ] Column [X] exists with type [Y]
-- [ ] Before/after diff shows [expected change only]
-
-## Scope
-**In scope:** [list specific models/files]
-**Out of scope:** [what this ticket does NOT cover]
-
-## Context (optional)
-- Relevant Slack thread / doc link
-- Source system details
-- Known edge cases
-```
+A ticket with all four is labelled `decision-free`. A ticket missing signal 3 or 4 is
+labelled `needs-decision` and lists its open questions, each with the evidence and a
+recommendation, so whoever answers it doesn't have to redo the discovery. Signals 1 and
+2 are part of every ticket's **Done when** and **Scope**, whatever its label.
 
 ---
 
@@ -134,8 +112,10 @@ no validation criteria.
    something, put it in the ticket as a known unknown. The agent's discovery phase will
    investigate — but it's better to flag it upfront.
 
-5. **Keep scope to one responsibility.** A ticket that says "add source, build
-   intermediate, and create a mart" is three tickets. Split them.
+5. **One ticket, one PR, one kind of "done".** Split by work type, not size. Adding a
+   source, its intermediate and the mart that needs them is one feature ticket. Fixing a
+   bug you found on the way is a second ticket, because its Done-when is different. An
+   ADR or a Looker change is always its own ticket (different PR or repo).
 
 ---
 

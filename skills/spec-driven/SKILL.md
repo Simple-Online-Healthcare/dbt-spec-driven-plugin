@@ -20,17 +20,23 @@ next to that code.
 | Intent | Validation default |
 |--------|--------------------|
 | Feature, semantic view | Mixed: expect some Needs-human checks. `semantic-view-author` writes semantic view DDL. |
+| Change (the agreed rule changes) | Mixed: before/after on the changed fields is Objective once the expected size is stated. The new rule's owner must be named on the ticket; if not, that is a Decide question. |
 | Bug fix | Objective: the correct value is known |
 | Refactor | Objective: output must be identical |
 | Standalone review | Go to **Review** on the current branch |
 | Standalone docs | Go to **Documentation** |
+
+Tickets written by `create-ticket` carry the intent as a label (`dbt-feature`,
+`dbt-change`, `dbt-bug`, `dbt-refactor`) and say whether any decision is open.
 
 ---
 
 ## Start
 
 1. Get the ticket ID from the Profile's **ticketing** system. Check for an existing
-   branch or open PR for it; a scheduled run may already be on it.
+   branch or open PR for it; a scheduled run may already be on it. If the ticket has
+   **Classification** and **Decisions** sections, take the intent from them and start
+   Decide from the decisions already resolved; open ones are Decide questions.
 2. If the ticket is in "Backlog", move it to "Up Next". Add the `on-the-loop` label and
    move it to "AI Executing".
 3. Branch from the Profile's **base branch**:
@@ -64,6 +70,8 @@ from, so it has to be in your context.
   which didn't, with the query or file that shows it.
 - Bugs: write the failing query and check coverage (`MIN`/`MAX`, null counts) on the
   columns involved.
+- Changes: name the consumers of each changed field (semantic views, exposures, BI
+  fields, reverse-ETL attributes); they go in Expected data impact.
 - Check whether a changed model is referenced by a semantic view (`ref('<model>')` in a
   `materialized = 'semantic_view'` model). If so, the semantic view is in scope.
 - Note anything that shapes the design: coverage gaps, grain mismatches, a value living
@@ -298,6 +306,7 @@ Use only when asked or genuinely needed:
 | `spec-review` | Standalone review request |
 | `quality-audit` | Maintainability pass on scripts or large diffs |
 | `spec-debt` | Open `_issues.md` items and blocked tickets |
+| `create-ticket` | A bug or follow-up spotted mid-work that is out of this ticket's scope, or `_issues.md` debt worth ticketing |
 | `verify-this` | Non-dbt local claim (CLI/UI/API) |
 | `ci-loop` | Watch this PR's checks until green |
 | `pr-ergonomics` | Make the PR easier to review |
