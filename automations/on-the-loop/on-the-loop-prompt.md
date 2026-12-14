@@ -68,8 +68,10 @@ If both passes return nothing, report "No candidate tickets found" and stop.
 
 ## Step 2b — Triage each candidate
 
-Tickets already in "AI Executing" skip triage: an earlier run claimed them
-(for example a partial run, or a reviewer sent the PR back).
+Tickets in "AI Executing" that carry the `on-the-loop` label skip triage: an
+earlier run claimed them (for example a partial run, or a reviewer sent the PR
+back). An "AI Executing" ticket without that label wasn't claimed by an agent,
+so triage it like any other candidate before claiming it.
 
 For every other candidate, read the summary and description and check it
 against these criteria. It's eligible only if all of them hold:

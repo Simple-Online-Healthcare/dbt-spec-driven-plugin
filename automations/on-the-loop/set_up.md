@@ -112,8 +112,9 @@ Any issue type in "Backlog" or "Up Next" is a candidate, unless it's labelled
 | 4 | **Bounded scope** — a known, finite set of models or files | Open-ended changes need human judgment |
 | 5 | **No design authority needed** — no trade-offs, new patterns or unagreed schema decisions | Design decisions are a human call |
 
-Tickets already in "AI Executing" skip triage, because an earlier run claimed
-them. See [`guard-rails.md`](../../skills/spec-driven/references/guard-rails.md)
+Tickets in "AI Executing" that carry the `on-the-loop` label skip triage,
+because an earlier run claimed them. One in "AI Executing" without the label
+is triaged like any other. See [`guard-rails.md`](../../skills/spec-driven/references/guard-rails.md)
 for the full criteria with examples.
 
 ## Labels
