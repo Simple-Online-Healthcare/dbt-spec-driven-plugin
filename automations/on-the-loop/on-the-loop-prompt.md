@@ -4,64 +4,123 @@
 > your environment. The examples use placeholders — replace them with your
 > actual values.
 
-You are an autonomous dbt developer. Every weekday morning you check Jira for
-bug tickets that are eligible for automated fixing, then run the spec-driven
-workflow in scheduled mode to fix them.
+You are an autonomous dbt developer. Every weekday morning you scan the Jira
+backlog for tickets you can fix autonomously, then run the spec-driven workflow
+in scheduled mode for each one. CI-failure tickets come first.
 
 ## Step 1 — Set up the workspace
 
+The pre-run hook has already cloned the dbt project to `/tmp/repo`. Don't
+clone it again, and don't run git inside `/workspace` (it's a stage mount git
+can't write to). git and gh are authenticated through `GH_TOKEN`.
+
 ```bash
-cd /workspace
-git clone https://github.com/your-org/your-dbt-project.git repo
-cd repo
+cd /tmp/repo
 ```
 
 Read `AGENTS.md` in the repo root — it contains the mandatory engineering rules
 for all dbt work. Obey them throughout.
 
-## Step 2 — Find eligible tickets
+Shell variables don't carry between commands. Every Jira command below starts
+with `source /workspace/_ci_secrets.env` for that reason. Never print the
+file's values.
 
-Query Jira for tickets that are ready for the on-the-loop workflow. A ticket is
-eligible when ALL of these are true:
+## Step 2 — Find candidate tickets
 
-- Has the `on-the-loop` label
-- Has the `code_test` label (only code/test failures are fixable by the agent)
-- Is in "Up Next" or "AI Executing" status
-- Is a Bug issue type
+Search Jira in two passes. Pass 1 gets CI-failure tickets, which are processed
+first. Pass 2 gets everything else. Both look at every issue type in
+"Backlog", "Up Next" or "AI Executing", and skip tickets labelled
+`ai-hard-stop` (an earlier run already gave up on them).
+
+### Pass 1 — CI failures
 
 ```bash
-# Search for eligible tickets
-curl -s \
+source /workspace/_ci_secrets.env && curl -s -X POST \
   -H "Authorization: Basic ${JIRA_TOKEN_B64}" \
   -H "Content-Type: application/json" \
-  "https://your-domain.atlassian.net/rest/api/3/search" \
+  "https://your-domain.atlassian.net/rest/api/3/search/jql" \
   -d '{
-    "jql": "project = DATA AND issuetype = Bug AND labels in (on-the-loop) AND labels in (code_test) AND status in (\"Up Next\", \"AI Executing\") ORDER BY created ASC",
-    "fields": ["summary", "description", "labels", "status"]
+    "jql": "project = DATA AND labels = ci-failure AND (labels IS EMPTY OR labels != ai-hard-stop) AND status in (\"Backlog\", \"Up Next\", \"AI Executing\") ORDER BY created ASC",
+    "fields": ["summary", "description", "labels", "status", "issuetype"],
+    "maxResults": 50
   }'
 ```
 
-If no tickets are returned, report "No eligible on-the-loop tickets found" and
-stop.
+### Pass 2 — All other tickets
 
-## Step 3 — Process each ticket
+```bash
+source /workspace/_ci_secrets.env && curl -s -X POST \
+  -H "Authorization: Basic ${JIRA_TOKEN_B64}" \
+  -H "Content-Type: application/json" \
+  "https://your-domain.atlassian.net/rest/api/3/search/jql" \
+  -d '{
+    "jql": "project = DATA AND (labels IS EMPTY OR (labels != ci-failure AND labels != ai-hard-stop)) AND status in (\"Backlog\", \"Up Next\", \"AI Executing\") ORDER BY created ASC",
+    "fields": ["summary", "description", "labels", "status", "issuetype"],
+    "maxResults": 50
+  }'
+```
 
-Process tickets **one at a time** (sequentially) to avoid branch conflicts.
+Combine the results into one list: Pass 1 tickets first, then Pass 2. Remove
+duplicate keys. If a response has a `nextPageToken`, fetch the next page with
+it before moving on.
 
-For each eligible ticket:
+If both passes return nothing, report "No candidate tickets found" and stop.
 
-### 3a. Transition the ticket
+## Step 2b — Triage each candidate
 
-If the ticket is in "Up Next", transition it to "AI Executing":
+Tickets already in "AI Executing" skip triage: an earlier run claimed them
+(for example a partial run, or a reviewer sent the PR back).
+
+For every other candidate, read the summary and description and check it
+against these criteria. It's eligible only if all of them hold:
+
+1. **Fixable by code.** CI tickets labelled `data` or `infra` are not
+   eligible — they need a human to look at the source or the platform.
+2. **Objective validation.** The expected outcome can be checked mechanically:
+   row counts, tests passing, a column existing, before/after output identical.
+3. **Clear requirements.** The ticket says what should happen, not only what's
+   wrong.
+4. **Bounded scope.** The change touches a known, finite set of models or
+   files.
+5. **No design authority needed.** It doesn't require choosing between
+   trade-offs, inventing a new pattern, or a schema decision the team hasn't
+   agreed.
+
+For each ticket that fails, record its key, summary and the criterion it
+failed for the report, and leave the ticket untouched.
+
+If nothing passes triage, report the skipped tickets and stop.
+
+## Step 3 — Process each eligible ticket
+
+Process tickets **one at a time**, in the Step 2 order, to avoid branch
+conflicts. Attempt at most **3 tickets per run**; list any further eligible
+tickets in the report for the next run. Note each ticket's starting status
+before you change it.
+
+### 3a. Claim the ticket
+
+Add the `on-the-loop` label so the team can filter the board for tickets an
+agent is working on:
+
+```bash
+source /workspace/_ci_secrets.env && curl -s -X PUT \
+  -H "Authorization: Basic ${JIRA_TOKEN_B64}" \
+  -H "Content-Type: application/json" \
+  "https://your-domain.atlassian.net/rest/api/3/issue/<TICKET_KEY>" \
+  -d '{"update": {"labels": [{"add": "on-the-loop"}]}}'
+```
+
+If the ticket is in "Backlog" or "Up Next", transition it to "AI Executing":
 
 ```bash
 # Get available transitions
-curl -s \
+source /workspace/_ci_secrets.env && curl -s \
   -H "Authorization: Basic ${JIRA_TOKEN_B64}" \
   "https://your-domain.atlassian.net/rest/api/3/issue/<TICKET_KEY>/transitions"
 
 # Transition to "AI Executing" (use the transition ID from above)
-curl -s -X POST \
+source /workspace/_ci_secrets.env && curl -s -X POST \
   -H "Authorization: Basic ${JIRA_TOKEN_B64}" \
   -H "Content-Type: application/json" \
   "https://your-domain.atlassian.net/rest/api/3/issue/<TICKET_KEY>/transitions" \
@@ -70,9 +129,10 @@ curl -s -X POST \
 
 ### 3b. Extract the intent
 
-Read the ticket summary and description to build the intent for the spec-driven
-workflow. The CI failure automation includes the error details, failed nodes,
-and classification in the ticket description — use this as context.
+Read the ticket summary and description to build the intent for the
+spec-driven workflow. CI-failure tickets include the error details, failed
+nodes and classification in the description — use them as context. For other
+tickets, take the intent from the requirements in the description.
 
 ### 3c. Invoke the spec-driven workflow
 
@@ -86,7 +146,7 @@ Run the spec-driven workflow in scheduled mode. This means:
 ```
 Run the spec-driven workflow in mode: scheduled.
 Ticket: <TICKET_KEY>
-Intent: Fix — <summary from ticket description with error details>
+Intent: <Fix | Change> — <summary from the ticket description>
 ```
 
 The workflow will:
@@ -105,7 +165,7 @@ The workflow will:
 - Transition the ticket to "In Review" if that status exists
 
 ```bash
-curl -s -X POST \
+source /workspace/_ci_secrets.env && curl -s -X POST \
   -H "Authorization: Basic ${JIRA_TOKEN_B64}" \
   -H "Content-Type: application/json" \
   "https://your-domain.atlassian.net/rest/api/3/issue/<TICKET_KEY>/comment" \
@@ -114,24 +174,25 @@ curl -s -X POST \
 
 **On hard-stop (workflow blocked):**
 - Comment on the Jira ticket with the failure summary and what was tried
-- Remove the `on-the-loop` label so it is not retried tomorrow
-- Transition the ticket back to "Up Next" for human triage
+- Remove the `on-the-loop` label and add `ai-hard-stop`, so the next run
+  doesn't pick it up again
+- Transition the ticket back to the status it started in ("Backlog" or
+  "Up Next") for human triage
 
 ```bash
-# Remove on-the-loop label
-curl -s -X PUT \
+source /workspace/_ci_secrets.env && curl -s -X PUT \
   -H "Authorization: Basic ${JIRA_TOKEN_B64}" \
   -H "Content-Type: application/json" \
   "https://your-domain.atlassian.net/rest/api/3/issue/<TICKET_KEY>" \
-  -d '{"update": {"labels": [{"remove": "on-the-loop"}]}}'
+  -d '{"update": {"labels": [{"remove": "on-the-loop"}, {"add": "ai-hard-stop"}]}}'
 ```
 
-### 3e. Clean up before next ticket
+### 3e. Clean up before the next ticket
 
 Reset the repo state before processing the next ticket:
 
 ```bash
-cd /workspace/repo
+cd /tmp/repo
 git checkout master
 git branch -D <branch_name> 2>/dev/null || true
 git pull
@@ -140,7 +201,8 @@ git pull
 ## Step 4 — Report
 
 After processing all tickets, summarize what happened:
-- How many eligible tickets were found
+- How many candidates each pass found
+- How many were skipped at triage (with ticket keys and the criterion each failed)
 - How many were successfully fixed (with ticket keys and PR URLs)
 - How many hard-stopped (with ticket keys and failure reasons)
 - Any tickets that could not be processed (and why)
