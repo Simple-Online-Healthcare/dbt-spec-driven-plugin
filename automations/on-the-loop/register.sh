@@ -47,7 +47,8 @@ source "$CONFIG_FILE"
 # The prompt is fetched from this repo's default branch on every fire, so
 # merged PRs take effect without re-registering.
 PLUGIN_REPO_URL="${PLUGIN_REPO_URL:-$(git -C "$AUTO_DIR" remote get-url origin)}"
-PROMPT_PATH=/workspace/plugin/automations/on-the-loop/on-the-loop-prompt.md
+PROMPT_PATH=/tmp/plugin/automations/on-the-loop/on-the-loop-prompt.md
+JIRA_EAI="${JIRA_EAI:-JIRA_API_EAI}"
 
 # Detect current Snowflake user
 # Set SF_USER to skip detection. cortex exec reads stdin, so give it
@@ -79,7 +80,8 @@ GITHUB_SECRET="USER\$${SF_USER}.PUBLIC.GITHUB_PAT"
 echo ""
 echo "Configuration:"
 echo "  User:          $SF_USER"
-echo "  GitHub secret: $GITHUB_SECRET"
+echo "  GitHub secret: $GITHUB_SECRET (egress + GH_TOKEN)"
+echo "  Jira EAI:      $JIRA_EAI"
 echo "  Workspace:     USER\$${SF_USER}.PUBLIC.DEFAULT\$ (/_ci_secrets.env)"
 echo "  Prompt:        ${PLUGIN_REPO_URL} (automations/on-the-loop/on-the-loop-prompt.md, fetched each fire)"
 echo "  Repo:          $REPO_URL"
@@ -90,17 +92,21 @@ read -p "Continue? [y/N] " -r
 [[ $REPLY =~ ^[Yy]$ ]] || { echo "Aborted."; exit 0; }
 
 # Each fire: fetch the latest prompt, fill in this team's config values, then
-# re-clone the dbt project. /workspace persists between fires, so a leftover
-# repo/ would make git clone fail.
-PRE_RUN_HOOK="source /workspace/_ci_secrets.env \
-&& rm -rf /workspace/plugin \
-&& git clone --depth 1 ${PLUGIN_REPO_URL} /workspace/plugin \
+# clone the dbt project. Clones go under /tmp because /workspace is a stage
+# mount that git can't write to. --github alone doesn't authenticate git, so
+# GH_TOKEN is injected with --secret-env and read by a credential helper at
+# use time (the token is never written to disk). Exports don't survive into
+# the agent's shell, so the pointer prompt below tells it to source the
+# secrets file itself.
+PRE_RUN_HOOK="git config --global credential.https://github.com.helper '!f() { echo username=x-access-token; echo \"password=\$GH_TOKEN\"; }; f' \
+&& rm -rf /tmp/plugin \
+&& git clone --depth 1 ${PLUGIN_REPO_URL} /tmp/plugin \
 && sed -i \
   -e 's|https://github.com/your-org/your-dbt-project.git|${REPO_URL}|g' \
   -e 's|your-domain.atlassian.net|${JIRA_DOMAIN}|g' \
   ${PROMPT_PATH} \
-&& rm -rf /workspace/repo \
-&& cd /workspace && git clone ${REPO_URL} repo && cd repo"
+&& rm -rf /tmp/repo \
+&& git clone ${REPO_URL} /tmp/repo"
 
 # The stored prompt is only a pointer to the fetched file.
 PROMPT_TMP=$(mktemp)
@@ -108,7 +114,15 @@ trap 'rm -f "$PROMPT_TMP"' EXIT
 cat > "$PROMPT_TMP" <<EOF
 Your instructions are maintained in GitHub and were fetched by the pre-run hook.
 
-Read \`${PROMPT_PATH}\` in full and follow it exactly.
+Read \`${PROMPT_PATH}\` in full and follow it exactly, with these overrides:
+
+- The dbt project is already cloned at \`/tmp/repo\`. Wherever the
+  instructions clone the repo or use \`/workspace/repo\`, use \`/tmp/repo\`
+  instead and skip the clone. Don't clone or run git inside \`/workspace\`.
+- Shell variables don't carry between commands. In every bash command that
+  calls Jira, run \`source /workspace/_ci_secrets.env\` first in that same
+  command. Never print its values.
+- git and gh are already authenticated through \`GH_TOKEN\`.
 
 If that file is missing or empty, do nothing else: report that the pre-run
 hook failed to fetch the prompt and stop.
@@ -121,6 +135,8 @@ create_automation() {
     --schedule "$SCHEDULE" \
     --timezone "$TIMEZONE" \
     --github "${GITHUB_SECRET}" \
+    --secret-env "${GITHUB_SECRET}:secret_string=GH_TOKEN" \
+    --eai "$JIRA_EAI" \
     --pre-run-hook "$PRE_RUN_HOOK" \
     ${CONN_ARGS[@]+"${CONN_ARGS[@]}"}
 }
@@ -130,9 +146,9 @@ create_automation() {
 # and only changes the prompt/schedule, so use --recreate when the GitHub
 # secret or pre-run hook changes.
 if EXISTING=$(cortex automation describe "$NAME" ${CONN_ARGS[@]+"${CONN_ARGS[@]}"} 2>/dev/null); then
-  # Automations registered before prompts were fetched from GitHub have the
-  # old pre-run hook, which `update` can't change, so they must be recreated.
-  if ! grep -q "/workspace/plugin/automations" <<<"$EXISTING"; then
+  # Automations with an older pre-run hook (cloning into /workspace, or no
+  # GH_TOKEN) can't be fixed by `update`, so they must be recreated.
+  if ! grep -q "/tmp/plugin/automations" <<<"$EXISTING"; then
     RECREATE=true
   fi
   if [ "$RECREATE" = false ] && cortex automation update --help 2>&1 | grep -q "^cortex automation update"; then
