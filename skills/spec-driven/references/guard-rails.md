@@ -1,9 +1,7 @@
 # Guard Rails & Approval Gates
 
 Reference document for the "on the loop" autonomous execution mode. Defines which tasks
-are eligible, how approvals work, and what happens on rejection or failure. The
-on-the-loop automation applies the eligibility criteria itself when it triages the
-backlog each morning (see `automations/on-the-loop/on-the-loop-prompt.md`).
+are eligible, how approvals work, and what happens on rejection or failure.
 
 ---
 
