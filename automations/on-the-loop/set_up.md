@@ -79,6 +79,7 @@ cortex automation drop on_the_loop_responder
 CI Failure Check (8am daily)
   └─ Checks the latest run of each scheduled job; if it failed, creates a
      Jira bug labelled ci-failure + <code_test|data|infra> + <schedule>
+     and moves it from Backlog to "Up Next" so it shows on the board
 
 On-the-Loop (9am weekdays)
   └─ Finds ci-failure tickets in Backlog / Up Next / AI Executing
