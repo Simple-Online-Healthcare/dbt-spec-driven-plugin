@@ -164,3 +164,21 @@ After processing all failures, summarize what happened:
 - How many tickets were created (with ticket keys), and whether each was moved
   to "Up Next"
 - Any failures that could not be processed (and why)
+
+Post the same summary to Teams. Pass a JSON report on stdin to the shared
+script. Use `/browse/<KEY>` links on your Jira domain for each ticket, and
+the dbt Cloud run URL for each failed run:
+
+```bash
+python3 /tmp/plugin/automations/post-to-teams.py <<'JSON'
+{
+  "title": "CI failure check: <N> failed job(s), <M> ticket(s) created",
+  "lines": ["<TICKET_KEY> (<classification>): <one-line summary>, moved to Up Next"],
+  "links": [{"title": "<TICKET_KEY>", "url": "https://your-domain.atlassian.net/browse/<TICKET_KEY>"}]
+}
+JSON
+```
+
+Post even when nothing failed (title "CI failure check: no failures", no
+lines). If the script reports a failure, say so in your summary; don't retry
+more than once.

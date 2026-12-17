@@ -168,6 +168,42 @@ cortex automation doctor ci_failure_responder
 
 ---
 
+## Teams reports (optional)
+
+Both automations can post their run report to a Teams channel instead of
+emailing it. The agent posts the card itself with
+`automations/post-to-teams.py`. It can't use a Snowflake notification
+integration, because automations run SQL read-only and that blocks the
+integration.
+
+1. In the Teams channel: **⋯ → Workflows → "Post to a channel when a webhook
+   request is received"**. Copy the URL it gives you. The `sig=` part is a
+   credential, so don't paste it anywhere public.
+2. Store the full URL as a secret, and allow egress to its host (the host is
+   the part between `https://` and `:443`; ACCOUNTADMIN for the rule and EAI):
+
+   ```sql
+   CREATE SECRET USER$<YOU>.PUBLIC.TEAMS_WEBHOOK_URL
+     TYPE = GENERIC_STRING SECRET_STRING = '<full webhook URL>';
+
+   CREATE NETWORK RULE SECURITY_DB.PUBLIC.TEAMS_WEBHOOK_NETWORK_RULE
+     MODE = EGRESS TYPE = HOST_PORT VALUE_LIST = ('<host>:443');
+   CREATE EXTERNAL ACCESS INTEGRATION TEAMS_WEBHOOK_EAI
+     ALLOWED_NETWORK_RULES = (SECURITY_DB.PUBLIC.TEAMS_WEBHOOK_NETWORK_RULE)
+     ENABLED = TRUE;
+   GRANT USAGE ON INTEGRATION TEAMS_WEBHOOK_EAI TO ROLE <your default role>;
+   ```
+3. In `config.env`, set:
+
+   ```bash
+   TEAMS_WEBHOOK_SECRET='USER$<YOU>.PUBLIC.TEAMS_WEBHOOK_URL'
+   TEAMS_WEBHOOK_EAI=TEAMS_WEBHOOK_EAI
+   ```
+4. Re-register both automations with `--recreate`. Email is turned off once
+   Teams is configured.
+
+---
+
 ## Rotating tokens
 
 When you need to rotate tokens (recommended every 90 days):

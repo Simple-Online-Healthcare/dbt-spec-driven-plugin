@@ -48,6 +48,10 @@ source "$CONFIG_FILE"
 PLUGIN_REPO_URL="${PLUGIN_REPO_URL:-$(git -C "$AUTO_DIR" remote get-url origin)}"
 PROMPT_PATH=/tmp/plugin/automations/ci-failure/ci-failure-prompt.md
 JIRA_EAI="${JIRA_EAI:-JIRA_API_EAI}"
+# Optional: post run reports to Teams instead of emailing them. Set both in
+# config.env; see automations/ci-failure/set_up.md.
+TEAMS_WEBHOOK_SECRET="${TEAMS_WEBHOOK_SECRET:-}"
+TEAMS_WEBHOOK_EAI="${TEAMS_WEBHOOK_EAI:-}"
 
 # Detect current Snowflake user
 # Set SF_USER to skip detection. cortex exec reads stdin, so give it
@@ -81,6 +85,11 @@ echo "Configuration:"
 echo "  User:          $SF_USER"
 echo "  GitHub secret: $GITHUB_SECRET (egress + GH_TOKEN)"
 echo "  Jira EAI:      $JIRA_EAI"
+if [ -n "$TEAMS_WEBHOOK_SECRET" ]; then
+echo "  Teams:         $TEAMS_WEBHOOK_SECRET via $TEAMS_WEBHOOK_EAI (email off)"
+else
+echo "  Teams:         not configured (reports emailed)"
+fi
 echo "  Workspace:     USER\$${SF_USER}.PUBLIC.DEFAULT\$ (/_ci_secrets.env)"
 echo "  Prompt:        ${PLUGIN_REPO_URL} (automations/ci-failure/ci-failure-prompt.md, fetched each fire)"
 echo "  Repo:          $REPO_URL"
@@ -128,6 +137,13 @@ If that file is missing or empty, do nothing else: report that the pre-run
 hook failed to fetch the prompt and stop.
 EOF
 
+REPORT_ARGS=()
+if [ -n "$TEAMS_WEBHOOK_SECRET" ]; then
+  REPORT_ARGS=(--eai "$TEAMS_WEBHOOK_EAI"
+    --secret-env "${TEAMS_WEBHOOK_SECRET}:secret_string=TEAMS_WEBHOOK_URL"
+    --no-email)
+fi
+
 create_automation() {
   cortex automation create \
     --name "$NAME" \
@@ -137,6 +153,7 @@ create_automation() {
     --github "${GITHUB_SECRET}" \
     --secret-env "${GITHUB_SECRET}:secret_string=GH_TOKEN" \
     --eai "$JIRA_EAI" \
+    ${REPORT_ARGS[@]+"${REPORT_ARGS[@]}"} \
     --pre-run-hook "$PRE_RUN_HOOK" \
     ${CONN_ARGS[@]+"${CONN_ARGS[@]}"}
 }
