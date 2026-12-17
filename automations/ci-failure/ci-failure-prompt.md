@@ -134,9 +134,33 @@ Include in the description:
 - Classification (code_test / data / infra)
 - Each failed node with its error type and message
 
+### Move the ticket onto the board
+
+New tickets land in "Backlog", which the team board doesn't show. Move each
+ticket you create to "Up Next" straight away. Look up the transition whose
+target status is "Up Next" rather than assuming its ID:
+
+```bash
+# Find the transition to "Up Next"
+source /workspace/_ci_secrets.env && curl -s \
+  -H "Authorization: Basic ${JIRA_TOKEN_B64}" \
+  "https://your-domain.atlassian.net/rest/api/3/issue/<TICKET_KEY>/transitions"
+
+# Apply it (use the id of the transition whose "to" status is "Up Next")
+source /workspace/_ci_secrets.env && curl -s -X POST \
+  -H "Authorization: Basic ${JIRA_TOKEN_B64}" \
+  -H "Content-Type: application/json" \
+  "https://your-domain.atlassian.net/rest/api/3/issue/<TICKET_KEY>/transitions" \
+  -d '{"transition": {"id": "<UP_NEXT_TRANSITION_ID>"}}'
+```
+
+If there's no transition to "Up Next", or it fails, leave the ticket where it
+is and say so in the report.
+
 ## Step 5 — Report
 
 After processing all failures, summarize what happened:
 - How many failed runs were found
-- How many tickets were created (with ticket keys)
+- How many tickets were created (with ticket keys), and whether each was moved
+  to "Up Next"
 - Any failures that could not be processed (and why)
