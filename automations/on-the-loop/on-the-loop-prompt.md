@@ -170,3 +170,27 @@ After processing all tickets, summarize what happened:
 - How many were successfully fixed (with ticket keys and PR URLs)
 - How many hard-stopped (with ticket keys and failure reasons)
 - Any tickets that could not be processed (and why)
+
+Post the same summary to Teams. Pass a JSON report on stdin to the shared
+script, with one line per ticket and a link to each ticket and PR:
+
+```bash
+python3 /tmp/plugin/automations/post-to-teams.py <<'JSON'
+{
+  "title": "On-the-loop: <F> fixed, <H> hard-stopped, <S> skipped",
+  "lines": [
+    "<TICKET_KEY>: PR opened, <one-line summary of the fix>",
+    "<TICKET_KEY>: hard-stopped, <one-line reason and what a person needs to do>",
+    "<TICKET_KEY>: skipped (<data|infra>)"
+  ],
+  "links": [
+    {"title": "<TICKET_KEY>", "url": "https://your-domain.atlassian.net/browse/<TICKET_KEY>"},
+    {"title": "PR #<N>", "url": "<PR_URL>"}
+  ]
+}
+JSON
+```
+
+Post even when there was nothing to do (title "On-the-loop: no CI-failure
+tickets", no lines). If the script reports a failure, say so in your summary;
+don't retry more than once.
