@@ -122,6 +122,51 @@ For each changed model, evaluate and flag where relevant:
     Each finding cites the **changed file** and the **existing code or package**
     that creates the concern. Architecture findings are advisory: they do not fail
     the review on their own.
+18. **Semantic view metric thinness.** The rule is ADR-001 (thin views) and the "Semantic
+    views" section of `AGENTS.md`. The repo's text wins where it is stricter or names an
+    exemption; a general allowance there for "filters" or "conditional counts" means the
+    shapes below, not any filter. For each metric the diff adds or changes in a
+    `materialized = 'semantic_view'` model:
+    - **Allowed shapes.** `flag` is one boolean column with no `NOT`. AGG is COUNT, SUM,
+      AVG, MIN, MAX or MEDIAN. A metric is one of `AGG([DISTINCT] col)`, `COUNT(*)`,
+      `COUNT_IF(flag)`, `COUNT([DISTINCT] CASE WHEN flag THEN 1 END)` or
+      `AGG([DISTINCT] CASE WHEN flag THEN col END)`, or `X / NULLIF(Y, 0)` where X and Y
+      are each one of those or another metric of the same view by name. Anything else is
+      a business rule in the view: two or more conditions, `NOT`, comparisons
+      (`status = 'x'`, `amount > 0`), `CASE ... ELSE`, casts (`::`), arithmetic, constants,
+      `COALESCE`, `IFF`, nested `CASE`, window functions, or a metric name outside a ratio.
+    - **Filtered value columns.** `AGG(CASE WHEN flag THEN col END)` fits the shapes but
+      can hide a gate. Treat it as a business rule (run the test below) when the metric's
+      name describes the column itself rather than a segment of it: `refunds_paid` as
+      `SUM(CASE WHEN is_refund_eligible THEN refund_amount END)` is a gate;
+      `new_order_revenue` as `SUM(CASE WHEN is_new_order THEN revenue END)` is a segment.
+      A count of one flag (`COUNT_IF(flag)`, `COUNT(CASE WHEN flag THEN 1 END)`) is the
+      flag column itself: no finding.
+    - **Severity: the direct-query test.** Write the query an analyst would run on the
+      mart from column names alone: aggregate the column the metric's name refers to (for
+      a ratio, numerator and denominator separately), with no filter except a segment the
+      name states. For `orders_paid` as `COUNT(CASE WHEN is_valid AND is_paid THEN 1 END)`,
+      that is `count_if(is_paid)`. Do not add conditions a YAML description tells the
+      reader to apply: a rule that lives only in prose is what this item catches. Run the
+      metric (`SEMANTIC_VIEW(<view> METRICS <metric>)`) and the direct query on the same
+      build: both on CI if the PR adds or changes the metric or the mart, else both on prod.
+      - **High (must fix)**: the numbers differ. The view and the mart disagree.
+      - **Medium**: the numbers agree (the rule is in the view but has not drifted yet), no
+        mart column matches the metric's name so there is nothing to query (e.g.
+        `COUNT(CASE WHEN channel = 'email' THEN 1 END)` with no `is_email` column), or you
+        could not run it. Put the query, or the missing column, in the finding.
+    - **The fix.** Name the mart column that should carry the rule (`eligible_refund_amount`,
+      `is_valid_paid_order`), so the metric becomes an allowed shape. If the metric's entry
+      in the view's YAML has `config: meta: metric_logic_reason:`, judge it: if the logic
+      truly cannot be a column (e.g. it depends on the query's dimensions), no finding;
+      if it could, report at the severity above and say why the reason does not hold. CI
+      accepts any non-empty reason, so this judgement is review's.
+    - **Where findings go.** Added or changed metrics go under Issues as [Standards]. A
+      metric that existed before the PR and that the PR does not change goes under
+      Architecture → Context, as in item 17. Items 3, 6, 7 and 8 do not report these
+      metrics again, and item 7 does not raise their severity. If the repo's CI already
+      flagged a metric, cite its finding and add the direct-query result rather than
+      restating the shape.
 
 ## Constraints
 

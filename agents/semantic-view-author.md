@@ -46,9 +46,26 @@ Write semantic view DDL for the `dbt_semantic_view` materialization, following A
    - `COMMENT` — top-level semantic view description.
    - `AI_VERIFIED_QUERIES(...)` — 4–6 onboarding VQRs covering core use cases.
 
-2. **Apply thin-view principle (ADR-001).** All business logic MUST live in upstream dbt
-   mart columns. The semantic view only references existing columns — no computed
-   expressions that could live in a model.
+2. **Apply thin-view principle (ADR-001).** Business rules live in upstream dbt mart
+   columns, so the view and a direct mart query give the same number. Dimensions and
+   facts point at mart columns, with no `CASE`, casts or other derivations. In a metric,
+   `flag` is one boolean column with no `NOT`, and AGG is COUNT, SUM, AVG, MIN, MAX or
+   MEDIAN. Each metric is one of these shapes, or `X / NULLIF(Y, 0)` with X and Y each
+   one of them or another metric of the view by name:
+   - `AGG([DISTINCT] col)` or `COUNT(*)`;
+   - `COUNT_IF(flag)` or `COUNT([DISTINCT] CASE WHEN flag THEN 1 END)`;
+   - `AGG([DISTINCT] CASE WHEN flag THEN col END)`, only when the filter picks a segment
+     the metric's name states (`new_order_revenue` over `revenue` where `is_new_order`).
+     If the filter is a gate the column should already carry (`refunds_paid` over
+     `refund_amount` where `is_refund_eligible`), add a gated mart column
+     (`eligible_refund_amount`) and aggregate that.
+
+   Anything else (two or more conditions, `NOT`, comparisons, `CASE ... ELSE`, casts,
+   arithmetic, constants, `COALESCE`, `IFF`, nested `CASE`, window functions, a metric
+   name outside a ratio) goes into a new mart column first. If the logic genuinely cannot
+   be a column, record why as `config: meta: metric_logic_reason:` on the metric's entry
+   in the view's YAML. The `peer-reviewer` "Semantic view metric thinness" check reviews
+   this.
 
 3. **Use `ref()` for table references.** Never hardcode database/schema paths.
    Use `{{ this }}` for self-references in VQR SQL.

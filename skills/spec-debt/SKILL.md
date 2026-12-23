@@ -1,6 +1,6 @@
 ---
 name: spec-debt
-description: "Report unresolved spec-driven workflow debt: skipped gates, stale issue ledgers, field-feedback follow-ups, and explicit spec-debt markers. Use when: spec debt, workflow debt, list unresolved spec-driven follow-ups, spec-driven ledger."
+description: "Report unresolved spec-driven workflow debt: skipped gates, stale issue ledgers, and explicit spec-debt markers. Use when: spec debt, workflow debt, list unresolved spec-driven follow-ups, spec-driven ledger."
 tools: ["Read", "Glob", "Grep", "Bash"]
 ---
 
@@ -17,11 +17,6 @@ Look for debt in these places. `<models>` is the
 - Tickets labelled `on-the-loop` that were stopped for a decision, and `TODO(<ticket>)`
   notes left on branches.
 - `<models>/**/*_issues.md` review items that remain unimplemented.
-- This plugin's `docs/field-feedback.md` entries whose plugin
-  actions imply future hardening. This file lives in the plugin, not the dbt repo.
-  If the plugin directory cannot be reached, report
-  `field-feedback.md unavailable (plugin directory not reachable)` instead of
-  skipping the source silently.
 - Explicit `spec-debt:` comments or Markdown notes anywhere outside `.git`, build output,
   dependency directories, and this plugin's own instruction files (`skills/**/SKILL.md`,
   `agents/*.md`, `references/*.md`). Do not report the literal `spec-debt:` text that
@@ -37,7 +32,6 @@ Tag rows with:
 
 - `gate` - workflow state shows a missing approval, delegation, or transition artifact.
 - `review` - an `_issues.md` item is still open.
-- `feedback` - field feedback has a follow-up not yet encoded.
 - `marker` - explicit `spec-debt:` marker found in code or docs.
 - `no-trigger` - the item has no clear revisit trigger.
 

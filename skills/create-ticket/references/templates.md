@@ -165,7 +165,6 @@ pass, and lint is clean on changed files (Objective).
 
   plus, in every case, a grep showing the old wording is gone.
 - Files: skill, reference, agent or automation prompt, by path.
-- A `docs/field-feedback.md` entry, if the repo keeps one.
 - A live automation's prompt is changed only after its diff has been shown to a human
   (Needs-human).
 
