@@ -11,6 +11,49 @@
 
 ---
 
+## DATA-2243 — Business rules in semantic view metrics (Cortex, December 2026)
+
+**Ticket:** DATA-2243 (miss: DATA-2140; mart fix: DATA-2241; CI check: DATA-2242)
+**Branch:** `DATA-2243-peer-review-metric-thinness`
+
+### Observations
+1. DATA-2140 added seven cancellation fee metrics to the `subscriptions` semantic view,
+   each repeating the rule "only fees that were due" inside its expression
+   (`COUNT(CASE WHEN IS_CANCELLATION_FEE_DUE AND IS_CANCELLATION_FEE_PAID THEN 1 END)`).
+   A direct query on the mart's own columns gives different numbers. On 23 Dec 2026,
+   paid was 301 in the view and 313 direct, refunded 56 vs 66, recovered 245 vs 247,
+   and GBP recovered £16,075 vs £16,175.
+2. Review passed it. `peer-reviewer` had no item that reads a metric's expression. Items
+   3, 6 and 7 are generic, and item 16 checks semantic view staleness.
+3. `semantic-view-author` said "no computed expressions that could live in a model", which
+   has no testable definition: every filtered count is arguably a computed expression,
+   and ADR-001 explicitly allows filtered counts.
+4. A rule on shape alone misses one of the seven. `SUM(CASE WHEN IS_CANCELLATION_FEE_DUE
+   THEN CANCELLATION_FEE_AMOUNT_RECOVERED END)` filters on one boolean, the same shape as a
+   legitimate segment such as new-order revenue, but it is the metric with the £100 gap.
+
+### Correct pattern
+- A metric is an aggregate of a column filtered by at most one boolean column, or a ratio
+  of two (either side may be another metric by name) with `NULLIF(..., 0)`. Anything
+  else is a business rule and goes into a mart column.
+- A filter on a value column is a segment when the metric's name states it, and a gate
+  when the name describes the column itself. Gates go into the mart too.
+- Severity comes from the direct-query test: if an analyst querying the obvious mart
+  column gets a different number from the metric, it is High.
+
+### Plugin actions taken
+| File | Change |
+|------|--------|
+| `agents/peer-reviewer.md` | New item 18, "Semantic view metric thinness": the allowed shapes, filtered value columns, the direct-query test for severity, the fix, where findings go. A general "filters are permitted" in a repo's AGENTS.md means these shapes |
+| `agents/semantic-view-author.md` | Step 2 replaces the untestable wording with the same definition |
+| `.cortex-plugin/plugin.json` | 0.8.0 → 0.9.0 |
+
+The consumer repo's CI check (dbt-pipelines DATA-2242) flags the shapes only. The
+filtered-value-column judgement and the direct-query severity are review-only, because
+they need the metric's meaning and a query against the mart.
+
+---
+
 ## create-ticket skill (Cortex, December 2026)
 
 **Branch:** `feature/create-ticket-skill`
