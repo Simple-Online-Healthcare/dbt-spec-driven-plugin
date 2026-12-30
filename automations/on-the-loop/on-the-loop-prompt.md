@@ -44,8 +44,8 @@ source /workspace/_ci_secrets.env && curl -s -X POST \
 ```
 
 If the response has a `nextPageToken`, fetch the next page with it before
-moving on. If nothing is returned, report "No CI-failure tickets found" and
-stop.
+moving on. If nothing is returned, skip Steps 2b and 3 and go straight to
+Step 4 to report "No CI-failure tickets found" and post to Teams.
 
 ## Step 2b — Skip failures that aren't code
 
@@ -53,7 +53,8 @@ Skip tickets labelled `data` or `infra`: they need a human to look at the
 source or the platform. Record each skipped ticket's key and summary for the
 report and leave it untouched. Every other CI-failure ticket is eligible.
 
-If nothing is left, report the skipped tickets and stop.
+If nothing is left, skip Step 3 and go straight to Step 4. Include each skipped
+ticket's key and summary in the report and the Teams post.
 
 ## Step 3 — Process each eligible ticket
 
@@ -170,3 +171,27 @@ After processing all tickets, summarize what happened:
 - How many were successfully fixed (with ticket keys and PR URLs)
 - How many hard-stopped (with ticket keys and failure reasons)
 - Any tickets that could not be processed (and why)
+
+Post the same summary to Teams. Pass a JSON report on stdin to the shared
+script, with one line per ticket and a link to each ticket and PR:
+
+```bash
+python3 /tmp/plugin/automations/post-to-teams.py <<'JSON'
+{
+  "title": "On-the-loop: <F> fixed, <H> hard-stopped, <S> skipped",
+  "lines": [
+    "<TICKET_KEY>: PR opened, <one-line summary of the fix>",
+    "<TICKET_KEY>: hard-stopped, <one-line reason and what a person needs to do>",
+    "<TICKET_KEY>: skipped (<data|infra>)"
+  ],
+  "links": [
+    {"title": "<TICKET_KEY>", "url": "https://your-domain.atlassian.net/browse/<TICKET_KEY>"},
+    {"title": "PR #<N>", "url": "<PR_URL>"}
+  ]
+}
+JSON
+```
+
+Post even when there was nothing to do (title "On-the-loop: no CI-failure
+tickets", no lines). If the script reports a failure, say so in your summary;
+don't retry more than once.
