@@ -69,8 +69,9 @@ SELECT * FROM failed_invocations
 ORDER BY run_started_at DESC;
 ```
 
-If no rows are returned, report "No scheduled job failures in the last 24 hours"
-and stop.
+If no rows are returned, skip Steps 3 and 4 and go straight to Step 5 to report
+"No scheduled job failures in the last 24 hours" and post the no-failure
+summary to Teams.
 
 ## Step 3 — For each failed invocation, extract error details
 
