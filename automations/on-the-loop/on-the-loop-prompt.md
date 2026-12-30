@@ -44,8 +44,8 @@ source /workspace/_ci_secrets.env && curl -s -X POST \
 ```
 
 If the response has a `nextPageToken`, fetch the next page with it before
-moving on. If nothing is returned, report "No CI-failure tickets found" and
-stop.
+moving on. If nothing is returned, skip Steps 2b and 3 and go straight to
+Step 4 to report "No CI-failure tickets found" and post to Teams.
 
 ## Step 2b — Skip failures that aren't code
 
@@ -53,7 +53,8 @@ Skip tickets labelled `data` or `infra`: they need a human to look at the
 source or the platform. Record each skipped ticket's key and summary for the
 report and leave it untouched. Every other CI-failure ticket is eligible.
 
-If nothing is left, report the skipped tickets and stop.
+If nothing is left, skip Step 3 and go straight to Step 4. Include each skipped
+ticket's key and summary in the report and the Teams post.
 
 ## Step 3 — Process each eligible ticket
 
